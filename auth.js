@@ -6,6 +6,7 @@
   let mode = 'login';
   const esc = s => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const show = (message = '', isError = false) => {
+    root.style.pointerEvents = 'auto';
     root.innerHTML = \`
       <div style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#f6f5fb;font-family:'Plus Jakarta Sans',sans-serif">
         <div style="width:min(440px,100%);background:white;border:1px solid #e8e5f2;border-radius:22px;padding:30px;box-shadow:0 18px 55px #24164b18">
@@ -63,7 +64,7 @@
   };
   const enterApp = async session => {
     if (session?.user) {
-      root.style.display = 'none'; document.body.style.overflow = '';
+      root.style.display = 'none'; root.style.pointerEvents = 'none'; document.body.style.overflow = '';
       window.kkCurrentUser = session.user;
       const { data: profile } = await client.from('profiles').select('id').eq('id', session.user.id).maybeSingle();
       if (!profile) await client.from('profiles').upsert({
@@ -71,7 +72,7 @@
         full_name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || ''
       }, { onConflict: 'id' });
     } else {
-      root.style.display = 'block'; document.body.style.overflow = 'hidden';
+      root.style.display = 'block'; root.style.pointerEvents = 'auto'; document.body.style.overflow = 'hidden';
       window.kkCurrentUser = null; mode = 'login'; show();
     }
   };
