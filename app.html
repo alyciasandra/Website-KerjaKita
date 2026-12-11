@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#5B3DF5">
+  <title>KerjaKita</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="side" id="sd"></div>
+  <div class="main">
+    <div class="top">
+      <button class="ib2 mb" id="mn"></button>
+      <div class="sb" id="sbx"><input id="gs" placeholder="Cari pekerjaan atau perusahaan..."></div>
+      <div style="flex:1"></div>
+      <a href="#notif" class="ib2" id="nb"></a>
+      <div class="av" id="av"></div>
+    </div>
+    <div id="pg"></div>
+  </div>
+  <div id="tt"></div>
+  <div id="auth-root" style="position:fixed;inset:0;z-index:9999;pointer-events:none"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js?v=2"></script>
+  <script src="config.js"></script>
+  <script src="app.js?v=5"></script>
+  <script src="db.js?v=4"></script>
+  <script>
+// Upload CV (PDF) ke Supabase Storage, bucket privat "cv", folder per user
+(() => {
+  const BUCKET = 'cv', MAX = 5 * 1024 * 1024;
+  const files = () => window.kkSupabase.storage.from(BUCKET);
+  const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+
+  async function render() {
+    const box = document.getElementById('cvbox');
+    if (!box) return;
+    const user = window.kkCurrentUser;
+    const head = '<label>CV (hanya file PDF, maksimal 5 MB)</label>';
+    if (!user) {
+      box.innerHTML = head + '<button class="btn o" onclick="window.kkOpenLogin()">Login untuk upload CV</button>';
+      return;
+    }
+    box.innerHTML = head + '<p class="m">Memuat CV...</p>';
+    const { data, error } = await files().list(user.id);
+    if (!box.isConnected) return;
+    if (error) {
+      box.innerHTML = head + '<p class="m">CV gagal dimuat. Coba buka ulang halaman Profil.</p>';
+      return console.error(error);
+    }
+    const list = data.filter(f => /\.pdf$/i.test(f.name));
+    const cv = list[0];
+    box.innerHTML = head +
+      (cv ? `<p style="margin-bottom:8px;word-break:break-all"><span class="tag t-er">PDF</span> <b>${esc(cv.name)}</b></p>` : '<p class="m" style="margin-bottom:8px">Belum ada CV.</p>') +
+      `<input type="file" id="cvfile" accept="application/pdf,.pdf" hidden>
+       <div class="rw"><button class="btn" id="cvup">${cv ? 'Ganti CV (PDF)' : 'Upload CV (PDF)'}</button>
+       ${cv ? '<button class="btn o" id="cvsee">Lihat CV</button><button class="btn o" id="cvdel">Hapus</button>' : ''}</div>`;
+    const $c = s => box.querySelector(s);
+    const input = $c('#cvfile'), up = $c('#cvup');
+    up.onclick = () => input.click();
+
+    input.onchange = async () => {
+      const file = input.files[0];
+      input.value = '';
+      if (!file) return;
+      // cek isi file juga, bukan cuma namanya
+      if (!/\.pdf$/i.test(file.name) || await file.slice(0, 5).text() !== '%PDF-') return toast('File harus berformat PDF');
+      if (file.size > MAX) return toast('Ukuran CV maksimal 5 MB');
+      up.disabled = true; up.textContent = 'Mengunggah...';
+      const name = file.name.replace(/\.pdf$/i, '').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 60) + '.pdf';
+      const res = await files().upload(`${user.id}/${name}`, file, { upsert: true, contentType: 'application/pdf' });
+      if (res.error) {
+        console.error(res.error);
+        toast('Upload CV gagal');
+      } else {
+        const old = list.filter(f => f.name !== name).map(f => `${user.id}/${f.name}`);
+        if (old.length) await files().remove(old);
+        toast('CV berhasil diunggah');
+      }
+      render();
+    };
+
+    if (!cv) return;
+    const path = `${user.id}/${cv.name}`;
+    $c('#cvsee').onclick = async () => {
+      const tab = window.open('about:blank', '_blank');
+      const res = await files().createSignedUrl(path, 300);
+      if (res.error) { tab?.close(); return toast('CV gagal dibuka'); }
+      if (tab) { tab.opener = null; tab.location = res.data.signedUrl; }
+      else location.href = res.data.signedUrl;
+    };
+    $c('#cvdel').onclick = () => cf('Hapus CV ini?', async () => {
+      const res = await files().remove([path]);
+      toast(res.error ? 'CV gagal dihapus' : 'CV dihapus');
+      render();
+    });
+  }
+  window.kkCV = { render };
+})();
+  </script>
+  <script src="auth.js?v=8"></script>
+</body>
+</html>
