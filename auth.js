@@ -66,33 +66,17 @@
     if (session?.user) {
       root.style.display = 'none'; root.style.pointerEvents = 'none'; document.body.style.overflow = '';
       window.kkCurrentUser = session.user;
-      let { data: profile } = await client.from('profiles')
-        .select('full_name, phone, bio, city')
-        .eq('id', session.user.id)
-        .maybeSingle();
-      if (!profile) {
-        profile = {
-          full_name: session.user.user_metadata?.full_name || session.user.email?.split('@')[0] || '',
-          phone: '', bio: '', city: ''
-        };
-        await client.from('profiles').upsert({
-          id: session.user.id,
-          full_name: profile.full_name
-        }, { onConflict: 'id' });
+      try {
+        if (window.kkDB) await window.kkDB.load(session.user);
+      } catch (error) {
+        console.error('Gagal memuat data dari Supabase:', error);
+        if (typeof toast === 'function') toast('Gagal memuat data dari database');
       }
-      if (typeof S !== 'undefined') {
-        const displayName = profile.full_name || session.user.user_metadata?.full_name || session.user.email?.split('@')[0];
-        if (displayName) S.pf.nama = displayName;
-        S.pf.email = session.user.email || S.pf.email;
-        if (profile.phone) S.pf.hp = profile.phone;
-        if (profile.city) S.pf.lokasi = profile.city;
-        if (profile.bio) S.pf.bio = profile.bio;
-        try { localStorage.setItem('kk2', JSON.stringify(S)); } catch (e) {}
-        if (typeof route === 'function') route();
-      }
+      try { localStorage.setItem('kk2', JSON.stringify(S)); } catch (e) {}
+      if (typeof route === 'function') route();
     } else {
       root.style.display = 'block'; root.style.pointerEvents = 'auto'; document.body.style.overflow = 'hidden';
-      window.kkCurrentUser = null; mode = 'login'; show();
+      window.kkCurrentUser = null; if (window.kkDB) window.kkDB.reset(); mode = 'login'; show();
     }
   };
   client.auth.getSession().then(({ data }) => enterApp(data.session));
