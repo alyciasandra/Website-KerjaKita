@@ -81,7 +81,8 @@
         }, { onConflict: 'id' });
       }
       if (typeof S !== 'undefined') {
-        if (profile.full_name) S.pf.nama = profile.full_name;
+        const displayName = profile.full_name || session.user.user_metadata?.full_name || session.user.email?.split('@')[0];
+        if (displayName) S.pf.nama = displayName;
         S.pf.email = session.user.email || S.pf.email;
         if (profile.phone) S.pf.hp = profile.phone;
         if (profile.city) S.pf.lokasi = profile.city;
